@@ -26,7 +26,8 @@ gen-proto:
 	protoc -I proto \
 	  --go_out=. --go_opt=module=$(MODULE) \
 	  --go-grpc_out=. --go-grpc_opt=module=$(MODULE) \
-	  proto/booklibrary/v1/booklibrary.proto
+	  proto/booklibrary/v1/booklibrary.proto \
+	  proto/booklibrary/v1/sm.proto
 
 build: gen
 	go mod tidy

@@ -33,12 +33,19 @@ enum Consistency {
   CONSISTENCY_LINEARIZABLE = 2;
 }
 
+message Copy {
+  string CopyID = 1;
+  string status = 2;
+  string borrowedBy = 3;
+}
+
 message Book {
   string booktitle = 1;
   string author = 2;
   int64 year = 3;
   int64 totalCopies = 4;
   int64 availableCopies = 5;
+  repeated Copy copies = 6;
 }
 
 // ---- Read --------------------------------------------------------------
@@ -51,6 +58,7 @@ message GetAllBooksRequest {
 }
 message GetAllBooksResponse {
   Book book = 1;
+  bool fin = 2;
 }
 
 message GetBookRequest {
@@ -90,6 +98,7 @@ message RemoveBookResponse {}
 
 message BuyBookRequest {
   string booktitle = 1;
+  string CopyID = 2;
 }
 
 message BuyBookResponse {
@@ -98,6 +107,7 @@ message BuyBookResponse {
 message BorrowBookRequest {
   string booktitle = 1;
   string userid = 2;
+  string CopyID = 3;
 }
 
 message BorrowBookResponse {
@@ -107,6 +117,7 @@ message BorrowBookResponse {
 message ReturnBookRequest {
   string booktitle = 1;
   string userid = 2;
+  string CopyID = 3;
 }
 
 message ReturnBookResponse {

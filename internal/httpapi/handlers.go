@@ -70,19 +70,6 @@ func (h *Handlers) AddCopies(ctx context.Context, request rest.AddCopiesRequestO
 	return rest.AddCopies200JSONResponse(bookFromProto(out.GetBook())), nil
 }
 
-// BorrowBook implements [rest.StrictServerInterface].
-// POST /v1/AllBooks/{Booktitle}/borrow
-func (h *Handlers) BorrowBook(ctx context.Context, request rest.BorrowBookRequestObject) (rest.BorrowBookResponseObject, error) {
-	out, err := h.Library.BorrowBook(ctx, &booklibraryv1.BorrowBookRequest{
-		Booktitle: request.Booktitle,
-		Userid:    request.Body.UserId,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return rest.BorrowBook200JSONResponse(bookFromProto(out.GetBook())), nil
-}
-
 // BuyBook implements [rest.StrictServerInterface].
 // POST /v1/AllBooks/{Booktitle}/buy
 func (h *Handlers) BuyBook(ctx context.Context, request rest.BuyBookRequestObject) (rest.BuyBookResponseObject, error) {
@@ -143,17 +130,10 @@ func (h *Handlers) RemoveBook(ctx context.Context, request rest.RemoveBookReques
 	return rest.RemoveBook204Response{}, nil
 }
 
-// ReturnBook implements [rest.StrictServerInterface].
-// POST /v1/AllBooks/{Booktitle}/return
-func (h *Handlers) ReturnBook(ctx context.Context, request rest.ReturnBookRequestObject) (rest.ReturnBookResponseObject, error) {
-	out, err := h.Library.ReturnBook(ctx, &booklibraryv1.ReturnBookRequest{
-		Booktitle: request.Booktitle,
-		Userid:    request.Body.UserId,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return rest.ReturnBook200JSONResponse(bookFromProto(out.GetBook())), nil
+// UpdateCopy implements [rest.StrictServerInterface].
+// PATCH /v1/books/{Booktitle}/copies/{CopyID}
+func (h *Handlers) UpdateCopy(ctx context.Context, request rest.UpdateCopyRequestObject) (rest.UpdateCopyResponseObject, error) {
+	return nil, status.Error(codes.Unimplemented, "todo")
 }
 
 // Compile-time check: the build fails here if a method is missing or has the

@@ -4,19 +4,13 @@ openapi: 3.0.3
 #
 # Edit this file in the Swagger Editor (/editor once the server runs, or
 # https://editor.swagger.io) and fix every warning. Then `make gen-rest`.
-#
-# This file describes the running EXAMPLE, a key-value store. Students do
-# not implement it: replace it with your own service, keeping the structure:
-#   * every operation has an operationId  -> becomes a Go method name
-#   * reusable pieces live in components (schemas, parameters, responses)
-#   * reads take a `consistency` query parameter
-#   * errors are application/problem+json (RFC 9457)
+## This file describes the REST API of the Book Library Management System.
 # ---------------------------------------------------------------------------
 info:
-  title: Book Library Mangment System
+  title: Book Library Management System
   version: 2.0.0
   description: |
-    Client-facing RESTful API of the Book Library Mangment System.
+    Client-facing RESTful API of the Book Library Management System.
     
     the service allows the client to search for books, borrow or buy them and return them back.
 
@@ -29,17 +23,17 @@ servers:
   - url: http://localhost:8080
     description: Node n1 (from Swagger Editor/UI containers; needs -cors-origin)
 tags:
-  - name: AllBooks
+  - name: books
     description: Book library operations
   - name: book
     description: operations on a single book 
 
 paths:
-  /v1/AllBooks:
+  /v1/books:
     get:
-      tags: [AllBooks]
+      tags: [books]
       operationId: getAllBooks
-      summary: getAllBooks
+      summary: get books
       description: |
         lists all books in the library, the user can filter the search using author or year
       parameters:
@@ -59,13 +53,13 @@ paths:
         - $ref: '#/components/parameters/Consistency'
       responses:
         '200':
-          description: Books listed 
+          description: books listed 
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BookList' }
         '400': { $ref: '#/components/responses/Problem' }
     post:
-      tags: [AllBooks]
+      tags: [books]
       operationId: AddBook
       summary: AddBook.
       description: Add a new book to the library,each book has its own title which is different from other books.
@@ -83,7 +77,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
     
-  /v1/AllBooks/{Booktitle}:
+  /v1/books/{Booktitle}:
     parameters:
       - $ref: '#/components/parameters/Title'
     get:
@@ -132,70 +126,51 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
 
-  /v1/AllBooks/{Booktitle}/borrow:
-     parameters:
+  /v1/books/{Booktitle}/copies/{CopyID}:
+      parameters:
         - $ref: '#/components/parameters/Title'
-     post:
-      tags: [book]
-      operationId: BorrowBook
-      summary: BorrowBook
-      description: Borrow a specific book
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/BorrowBody' }
-      responses:
-        '200':
-          description: the book state after the borrow
+        - $ref: '#/components/parameters/CopyID'
+      patch:
+        tags: [book]
+        operationId: UpdateCopy
+        summary: Borrow or return a specific copy of a book
+        description: |
+          Update the status of a specific copy.
+          To borrow a copy, change its status to borrowed.
+          To return a copy, change its status to available.
+          A copy can only be returned by the user who borrowed it.
+        requestBody:
+          required: true
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Book' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
-  /v1/AllBooks/{Booktitle}/return:
-     parameters:
-        - $ref: '#/components/parameters/Title'
-     post:
-      tags: [book]
-      operationId: ReturnBook
-      summary: ReturnBook
-      description: |
-          Return one specific book copy that was borrowed.
-          The user must have borrowed the book before returning it.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ReturnBody' }
-      responses:
-        '200':
-          description: the book state after the return
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Book' }
-        '400': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
-  /v1/AllBooks/{Booktitle}/buy:
-     parameters:
-        - $ref: '#/components/parameters/Title'
-     post:
-      tags: [book]
-      operationId: BuyBook
-      summary: BuyBook
-      description: |
-          Buy one available copy of a specific book.
-          Decrease the number of available copies and the total copies by one.
-      responses:
-        '200':
-          description: the book state after the buying
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Book' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
+              schema: { $ref: '#/components/schemas/UpdateCopyBody' }
+        responses:
+          '200':
+            description: The book after updating the copy.
+            content:
+              application/json:
+                schema: { $ref: '#/components/schemas/Book' }
+          '400': { $ref: '#/components/responses/Problem' }
+          '404': { $ref: '#/components/responses/Problem' }
+          '409': { $ref: '#/components/responses/Problem' }
+      delete:
+        tags: [book]
+        operationId: BuyBook
+        summary: Buy a specific copy of a book.
+        description: |
+            Buy a specific available copy of a book.
+            The purchased copy is removed from the library.
+            Both totalCopies and availableCopies decrease by one.
+            A borrowed copy cannot be bought
+        responses:
+          '200':
+            description: The book after buying the copy.
+            content:
+              application/json:
+                schema: { $ref: '#/components/schemas/Book' }
+          '404': { $ref: '#/components/responses/Problem' }
+          '409': { $ref: '#/components/responses/Problem' }
+
 components:
   parameters:
     Title:
@@ -203,6 +178,14 @@ components:
       in: path
       required: true
       schema: { type: string }
+    CopyID:
+      name: CopyID
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: The identifier of a specific book copy.
     Consistency:
       name: consistency
       in: query
@@ -224,7 +207,7 @@ components:
 
     Book:
       type: object
-      required: [Booktitle, author,year, totalCopies, availableCopies]
+      required: [Booktitle, author,year, totalCopies, availableCopies ,copies]
       properties:
         Booktitle: 
           type: string
@@ -248,7 +231,29 @@ components:
           format: int64
           minimum: 0
           description: the number of the available copies of the book.
+        copies:
+          type: array
+          description: the individual copies of the book.
+          items:
+            $ref: '#/components/schemas/Copy'
           
+    Copy:
+      type: object
+      required: [CopyID, status]
+      properties:
+        CopyID:
+          type: string
+          minLength: 1
+          description: specific identifier of a copy within its book.
+
+        status:
+          type: string
+          enum: [available, borrowed]
+          description: current status of the copy.
+
+        borrowedBy:
+          type: string
+          description: ID of the user who borrowed this copy
 
     BookList:
       type: object
@@ -283,27 +288,26 @@ components:
     AddCopiesBody:
       type: object
       required: [copies]
-      description: add copies of a bool that already exist.
+      description: add copies of a book that already exist.
       properties:
         copies:
           type: integer
           format: int64
           minimum: 1
 
-    BorrowBody:
+    UpdateCopyBody:
       type: object
-      required: [userId]
+      required: [status, userId]
       properties:
+        status:
+          type: string
+          enum: [available, borrowed]
+          description: The requested status of the copy.
         userId:
           type: string
           minLength: 1
-    ReturnBody:
-      type: object
-      required: [userId]
-      properties:
-        userId:
-          type: string
-          minLength: 1
+          description : ID of the user borrowing or returning the copy.
+   
 
     Problem:
       type: object

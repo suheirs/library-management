@@ -1,0 +1,115 @@
+// PART II, STEP 1 — The state machine: its state and its commands.
+//
+// This is the running EXAMPLE (the key-value store); replace it with your own
+// service. Rules shown here:
+//   * the state machine has its OWN messages (State, Command, Result); the
+//     gRPC service converts its requests into commands (internal/grpcsvc)
+//   * ONE message, Command, describes every kind of command
+//   * a batch operation of the API (several ops, all or nothing) is ONE command
+//   * results are data (a code), not Go errors: every replica computes the same
+//   * Snapshot = the whole state, to save it and to load it again
+
+// Shown in the assignment PDF: §V, p. L
+syntax = "proto3";
+package booklibrary.v1;
+import "booklibrary/v1/booklibrary.proto";
+option go_package = "github.com/your-team/kvs/gen/booklibrary/v1;booklibraryv1";
+
+// ---- State ----------------------------------------------------------------
+message State {
+    map<string, Book> books = 1; 
+    map<string, int64> nextCopyNumbers = 2;
+}
+message Snapshot {
+  State state = 1;
+  int64 applied = 2;               // commands applied to reach this state
+}
+
+// ---- Commands -------------------------------------------------------------
+message Command {
+  oneof kind {
+    GetAllBooks getallbooks = 1;
+    GetBook getbook = 2;
+    AddBook addbook = 3;
+    AddCopies addcopies = 4;
+    RemoveBook removebook = 5;
+    BorrowBook borrowbook = 6;
+    BuyBook buybook = 7;
+    ReturnBook returnbook = 8;
+  }
+}
+
+message GetAllBooks {
+  optional string author = 1;            
+  optional int64 year = 2;
+  int32 limit = 3;              // 0 = no limit
+  Consistency consistency = 4;
+}
+
+message GetBook {
+  string booktitle = 1;            
+  Consistency consistency = 2;
+}
+
+message AddBook {
+  string booktitle = 1;
+  string author = 2;
+  int64 year = 3;
+  int64 copies = 4;
+}
+
+message AddCopies {
+  string booktitle = 1;
+  int64 copies = 2;
+}
+
+message RemoveBook {
+  string booktitle = 1;
+}
+
+message BuyBook {
+  string booktitle = 1;
+  string CopyID = 2;
+}
+
+message BorrowBook {
+  string booktitle = 1;
+  string userid = 2;
+  string CopyID = 3;
+}
+
+message ReturnBook {
+  string booktitle = 1;
+  string userid = 2;
+  string CopyID = 3;
+}
+
+// ---- What a command returns -----------------------------------------------
+enum Code {
+  CODE_OK = 0;
+  CODE_NOT_FOUND = 1;              // -> gRPC NOT_FOUND           -> HTTP 404
+  CODE_FAILED_PRECONDITION = 2;    // -> gRPC FAILED_PRECONDITION -> HTTP 
+  CODE_INVALID_ARGUMENT = 3;       // -> gRPC INVALID_ARGUMENT    -> HTTP 400
+  CODE_ALREADY_EXISTS = 4;
+}
+message Result {
+  Code code = 1;
+  string message = 2;              // why it failed (for people)
+  repeated Book books = 3;      // read: the matches, sorted
+  //bool more = 4;                   // read: entries beyond `limit` exist
+  //repeated Change changes = 5;     // write: one per mutation, in order
+  //Conflict conflict = 6;           // FAILED_PRECONDITION: the failed condition
+}
+
+/*
+message Conflict {
+  int32 mutation = 1;              // its index in the Write
+  string key = 2;
+  optional int64 current = 3;      // the key's version now; unset = absent
+}
+message Change {
+  Entry entry = 1;                 // the entry after the mutation; unset if deleted
+  bool created = 2;                // the key did not exist before
+  bool deleted = 3;                // delete: the key existed
+}
+*/

@@ -1,0 +1,30 @@
+state {
+  books {
+    key: "Snapshot Book"
+    value {
+      booktitle: "Snapshot Book"
+      author: "Sara"
+      year: 2020
+      totalCopies: 2
+      availableCopies: 1
+
+      copies {
+        CopyID: "Copy1"
+        status: "available"
+      }
+
+      copies {
+        CopyID: "Copy2"
+        status: "borrowed"
+        borrowedBy: "user1"
+      }
+    }
+  }
+
+  nextCopyNumbers {
+    key: "Snapshot Book"
+    value: 3
+  }
+}
+
+applied: 2

@@ -6,3 +6,7 @@ gen/
 # Original staff reference files
 README_staff.md
 TUTORIAL.md
+
+# Part III - generated cluster deployment files
+/deploy/
+/docker/cluster.compose.yaml

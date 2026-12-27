@@ -1,5 +1,11 @@
 # Part II build. Requires: Go >= 1.26, protoc (https://protobuf.dev/installation/).
 MODULE := github.com/your-team/kvs
+PROTOS := proto/booklibrary/v1/booklibrary.proto \
+          proto/booklibrary/v1/sm.proto
+
+PROTOS += proto/executor/v1/proposal.proto \
+          proto/sequencer/v1/sequencer.proto \
+          proto/rlog/v1/replicated_log.proto
 CORS ?=           # e.g. make run CORS='*'  (only for the API-tool containers on :8090-:8092)
 export PATH := $(shell go env GOPATH)/bin:$(PATH)
 
@@ -20,19 +26,20 @@ gen-rest:
 	mkdir -p gen/rest
 	go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
 
-# Generate the library API and state machine protobuf files.
+# Generate the application and replication protobuf files.
 gen-proto:
-	@command -v protoc >/dev/null || { echo "protoc not found. Install it: https://protobuf.dev/installation/ (macOS: brew install protobuf)"; exit 1; }
+	@command -v protoc >/dev/null || { echo "protoc not found"; exit 1; }
 	protoc -I proto \
 	  --go_out=. --go_opt=module=$(MODULE) \
 	  --go-grpc_out=. --go-grpc_opt=module=$(MODULE) \
-	  proto/booklibrary/v1/booklibrary.proto \
-	  proto/booklibrary/v1/sm.proto
+	  $(PROTOS)
 
 build: gen
 	go mod tidy
 	go vet ./...
 	go build -o bin/server ./cmd/server
+	go build -o bin/smrctl ./cmd/smrctl
+	go build -o bin/sequencer ./cmd/sequencer
 
 # Part II: run the tests with the race detector.
 test: gen

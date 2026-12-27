@@ -22,12 +22,17 @@ import (
 
 var snapshotFile = flag.String("snapshot", "", "start from a snapshot file")
 
+// Submitter allows the service to use either executor.
+type Submitter interface {
+	Submit(ctx context.Context, cmd *booklibraryv1.Command) (*booklibraryv1.Result, error)
+}
+
 // Server implements booklibraryv1.BooklibraryServer.
 // The executor handles the library commands and maintains the state.
 type Server struct {
 	booklibraryv1.UnimplementedBooklibraryServer
 	NodeID string
-	exec   *executor.Executor
+	exec   Submitter
 }
 
 // New starts the executor over the initial state (-snapshot) and returns
@@ -41,13 +46,18 @@ func New(nodeID string) *Server {
 			log.Fatalf("[%s] snapshot: %v", nodeID, err)
 		}
 	}
+	// Part III-A: use the replicated log executor.
+	if Log != nil {
+		return NewWith(nodeID, newLogExecutor(nodeID, state))
+	}
+	// Part II: use the local executor.
 	exec := executor.New(state)
 	go exec.Run(context.Background())
 	return NewWith(nodeID, exec)
 }
 
 // NewWith returns the service over a running executor (tests).
-func NewWith(nodeID string, exec *executor.Executor) *Server {
+func NewWith(nodeID string, exec Submitter) *Server {
 	return &Server{NodeID: nodeID, exec: exec}
 }
 

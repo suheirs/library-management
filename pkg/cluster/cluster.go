@@ -25,6 +25,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/url"
+	"strconv"
 	"sync"
 	"time"
 
@@ -222,7 +223,14 @@ func (c *etcdCluster[A, S]) publishAddr(ctx context.Context, a NetAddr) error {
 	// TODO 2: publish where this server is: put hostnameKey(c.id) = a.Hostname
 	// and portKey(c.id) = a.Port in ONE transaction (no condition), so that
 	// nobody ever reads a new hostname with an old port.
-	return errNotImplemented
+	_, err := c.kv.Txn(ctx).
+		Then(
+			clientv3.OpPut(hostnameKey(c.id), a.Hostname),
+			clientv3.OpPut(portKey(c.id), strconv.Itoa(a.Port)),
+		).
+		Commit()
+
+	return err
 
 }
 
@@ -288,8 +296,14 @@ func claimSlot[A, S any](ctx context.Context, kv clientv3.KV, st *ClusterState[A
 		// TODO 1: claim slot i: in ONE transaction, put key = id only if the key
 		// does not exist yet (compare its CreateRevision with 0). Return whether
 		// the transaction succeeded (false: another server has the slot).
-		_ = key
-		return false, errNotImplemented
+		response, err := kv.Txn(ctx).
+			If(clientv3.Compare(clientv3.CreateRevision(key), "=", 0)).
+			Then(clientv3.OpPut(key, string(id))).
+			Commit()
+		if err != nil {
+			return false, err
+		}
+		return response.Succeeded, nil
 
 	}
 	for range 1 + randN(ceilLog2(n)+1) {
@@ -520,8 +534,12 @@ func (c *etcdCluster[A, S]) SetReady(ctx context.Context, ready bool) error {
 
 	// TODO 3: ready: put key (any value, e.g. the time) with this node's lease
 	// c.lease, so that it disappears with the node; not ready: delete key.
-	_ = key
-	return errNotImplemented
+	if ready {
+		_, err := c.kv.Put(ctx, key, "true", clientv3.WithLease(c.lease))
+		return err
+	}
+	_, err := c.kv.Delete(ctx, key)
+	return err
 
 }
 

@@ -26,11 +26,19 @@ field() { etc/cluster.sh smrctl status 2>/dev/null | awk -v id="$1" -v c="$2" '$
 # until <seconds> <cmd...>: retry until the command succeeds
 until_ok() { local s=$1; shift; for _ in $(seq 1 $((s * 5))); do "$@" && return 0; sleep 0.2; done; return 1; }
 is()      { [ "$(field "$1" "$2")" = "$3" ]; }
-reads()   { [ "$(code "$(rest "$1")/v1/keys/$2")" = 200 ]; }
-write()   { code -X POST "$(rest "$1")/v1/keys/$2/value" -H 'Content-Type: application/json' -d '{"set":"1"}'; }
-seen_on() { # seen_on <key> <node>...: the key is read back on every node
-  local k=$1 i; shift
-  for i in "$@"; do until_ok 3 reads "$i" "$k" && ok "$i GET $k" || bad "$i GET $k"; done
+reads() { [ "$(code "$(rest "$1")/v1/books/$2")" = 200 ]; }
+write() {
+  local title=$2
+  code -X POST "$(rest "$1")/v1/books" \
+    -H 'Content-Type: application/json' \
+    -d "{\"Booktitle\":\"$title\",\"author\":\"Sara\",\"year\":2026,\"Copies\":1}"
+}
+seen_on() {
+  local title=$1 i
+  shift
+  for i in "$@"; do
+    until_ok 3 reads "$i" "$title" && ok "$i GET $title" || bad "$i GET $title"
+  done
 }
 all() { seq 1 "$N" | sed 's/^/n/'; }
 
@@ -46,15 +54,15 @@ done
 
 printf '\n== 2/4 sample data on every node\n'
 for i in $(all); do
-  reads "$i" key_fruit%2Fapple && ok "$i GET fruit/apple" || bad "$i GET fruit/apple"
+  reads "$i" Snapshot%20Book && ok "$i GET Snapshot Book" || bad "$i GET Snapshot Book"
 done
 
 printf '\n== 3/4 write on one node, read on every node\n'
 writers=n1; [ "$N" -gt 1 ] && writers="n1 n$N"   # one node: write once
 for w in $writers; do
-  k="key_check-$$-$w"
-  c=$(write "$w" "$k"); [ "$c" = 201 ] && ok "$w POST $k: 201" || bad "$w POST $k: $c"
-  seen_on "$k" $(all)
+  title="Book-check-$$-$w"
+  c=$(write "$w" "$title"); [ "$c" = 201 ] && ok "$w POST $title: 201" || bad "$w POST $title: $c"
+  seen_on "$title" $(all)
 done
 
 printf '\n== 4/4 crash and restart n1\n'
@@ -67,12 +75,12 @@ else
   etc/cluster.sh kill n1 >/dev/null
   start=$(date +%s)
   until_ok 15 is n1 4 no && ok "etcd: n1 not alive after ~$(($(date +%s) - start)) s" || bad "etcd: n1 still alive"
-  k="key_check-$$-down"
-  c=$(write n2 "$k"); [ "$c" = 201 ] && ok "n2 POST $k while n1 is down: 201" || bad "n2 POST $k: $c"
-  seen_on "$k" $others
+  title="Book-check-$$-down"
+  c=$(write n2 "$title"); [ "$c" = 201 ] && ok "n2 POST $title while n1 is down: 201" || bad "n2 POST $title: $c"
+  seen_on "$title" $others
   etc/cluster.sh restart n1 >/dev/null
   until_ok 20 is n1 5 yes && ok "n1 ready again" || bad "n1 not ready after restart"
-  seen_on "$k" n1
+  seen_on "$title" n1
 fi
 
 done_msg='all checks passed'; [ "$LAST" = 3 ] && done_msg='checks 1-3 passed'

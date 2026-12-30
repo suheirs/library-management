@@ -44,8 +44,10 @@ func (l *SequencerLog) Propose(ctx context.Context, op []byte) error {
 
 	// TODO 8: send op to the ordering service (c.Propose with a
 	// ProposeRequest) and return its error. It returns once op is in the log.
-	_ = c
-	return errNotImplemented
+	_, err = c.Propose(ctx, &sequencerv1.ProposeRequest{
+		Op: op,
+	})
+	return err
 
 }
 
@@ -82,10 +84,11 @@ func (l *SequencerLog) follow(ctx context.Context, next *uint64) error {
 
 	// TODO 9a: open the stream of the log from index *next (c.Subscribe with
 	// a SubscribeRequest); return the error if that fails.
-	_ = c
-	var stream sequencerv1.Sequencer_SubscribeClient
-	if stream == nil {
-		return errNotImplemented
+	stream, err := c.Subscribe(ctx, &sequencerv1.SubscribeRequest{
+		FromIndex: *next,
+	})
+	if err != nil {
+		return err
 	}
 
 	for {
@@ -97,8 +100,12 @@ func (l *SequencerLog) follow(ctx context.Context, next *uint64) error {
 		// TODO 9b: deliver e on l.committed as an Entry (Index, Op), then set
 		// *next to the index after it, so that a reconnect neither skips nor
 		// repeats an entry. Give up when ctx ends (select on ctx.Done()).
-		_ = e
-		return errNotImplemented
+		select {
+		case l.committed <- Entry{Index: e.Index, Op: e.Op}:
+			*next = e.Index + 1
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 
 	}
 }

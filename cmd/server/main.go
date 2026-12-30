@@ -42,6 +42,7 @@ func main() {
 	cl := joinCluster(ctx, id, httpAddr, grpcAddr)
 	if cl != nil {
 		defer leave(cl)
+		useSequencer(ctx, cl)
 	}
 
 	// --- gRPC server (step 4) ----------------------------------------------

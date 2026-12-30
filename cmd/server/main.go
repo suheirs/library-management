@@ -39,6 +39,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	cl := joinCluster(ctx, id, httpAddr, grpcAddr)
+	if cl != nil {
+		defer leave(cl)
+	}
+
 	// --- gRPC server (step 4) ----------------------------------------------
 	lis, err := net.Listen("tcp", *grpcAddr)
 	if err != nil {
@@ -66,6 +71,7 @@ func main() {
 
 	// --- HTTP server (steps 2 + 5) -----------------------------------------
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /status", statusHandler(*id, cl))
 	mux.HandleFunc("GET /openapi.yaml", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
 		_, _ = w.Write(api.Spec)
@@ -85,12 +91,20 @@ func main() {
 		Handler:           withCORS(*corsOrigin, httpapi.NewHTTPHandler(booklibraryv1.NewBooklibraryClient(conn), mux)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	httpLis, err := net.Listen("tcp", *httpAddr)
+	if err != nil {
+		log.Fatalf("listen %s: %v", *httpAddr, err)
+	}
 	go func() {
 		log.Printf("[%s] REST listening on %s -> gRPC %s (docs: /docs, editor: /editor)", *id, *httpAddr, *target)
-		if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := hs.Serve(httpLis); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("http serve: %v", err)
 		}
 	}()
+
+	if cl != nil {
+		markReady(ctx, cl)
+	}
 
 	// --- graceful shutdown -------------------------------------------------
 	<-ctx.Done()

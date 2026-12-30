@@ -81,10 +81,17 @@ func joinCluster(ctx context.Context, id, httpAddr, grpcAddr *string) Cluster {
 
 	// TODO 4: listen on the ports from etcd: set *httpAddr and *grpcAddr
 	// (":<port>") from srv.HTTPPort and srv.GRPCPort.
+	*httpAddr = fmt.Sprintf(":%d", srv.HTTPPort)
+	*grpcAddr = fmt.Sprintf(":%d", srv.GRPCPort)
 
 	// TODO 5: start from app.InitialSnapshot, unless -snapshot was given:
 	// if it is set and !isSet("snapshot"), flag.Set("snapshot", ...).
-	_ = app
+	if app.InitialSnapshot != "" && !isSet("snapshot") {
+		err := flag.Set("snapshot", app.InitialSnapshot)
+		if err != nil {
+			log.Fatalf("[%s] snapshot: %v", *id, err)
+		}
+	}
 
 	log.Printf("[%s] joined as node %d of %d (REST %d, gRPC %d)",
 		*id, cl.Self().Index, cl.Params().Size, srv.HTTPPort, srv.GRPCPort)
@@ -114,7 +121,10 @@ func useSequencer(ctx context.Context, cl Cluster) {
 func markReady(ctx context.Context, cl Cluster) {
 
 	// TODO 6: mark this node ready in etcd (cl.SetReady); log an error.
-
+	err := cl.SetReady(ctx, true)
+	if err != nil {
+		log.Printf("SetReady failed: %v", err)
+	}
 }
 
 // leave revokes this node's lease, so the others see it gone at once.
@@ -124,7 +134,7 @@ func leave(cl Cluster) {
 
 	// TODO 7: leave the cluster (cl.Leave): its lease is revoked, so the
 	// others see this node gone at once instead of after the TTL.
-	_ = ctx
+	cl.Leave(ctx)
 
 }
 
